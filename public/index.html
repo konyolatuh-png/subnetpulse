@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SubnetPulse — Bittensor subnet health & anomaly monitor</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; background:#0b0e14; color:#e6e6e6; }
+  h1 { margin-bottom:.2rem } .sub { color:#9aa4b2; margin-top:0 }
+  table { border-collapse: collapse; width:100%; margin:1rem 0 }
+  th, td { border-bottom:1px solid #263041; padding:.45rem .6rem; text-align:right }
+  th:nth-child(3), td:nth-child(3) { text-align:left }
+  .bar { background:#1c2534; border-radius:4px; height:10px; width:110px; display:inline-block; vertical-align:middle }
+  .bar i { display:block; height:100%; border-radius:4px; background:#4ade80 }
+  .anom { background:#2a1a1a; border:1px solid #5b2b2b; border-radius:8px; padding:.6rem 1rem; margin:.4rem 0 }
+  .meta { color:#9aa4b2 } textarea { width:100%; height:110px; background:#111722; color:#e6e6e6; border:1px solid #263041; border-radius:8px }
+  button { background:#2563eb; color:#fff; border:0; border-radius:8px; padding:.55rem 1.1rem; cursor:pointer }
+</style>
+</head>
+<body>
+<h1>SubnetPulse</h1>
+<p class="sub">Bittensor subnet health, emission rankings &amp; consensus-anomaly alerts. Built for the 2026 Bittensor Global Hackathon, Track 2 (Tools &amp; Infrastructure).</p>
+<p><button id="live">Load live Finney data</button> <span class="meta">via public metagraph.sh API, no key</span></p>
+<p class="meta" id="meta">Loading…</p>
+<div id="anomalies"></div>
+<table>
+  <thead><tr><th>#</th><th>NetUID</th><th>Name</th><th>Emission τ/day</th><th>Share %</th><th>USD/day</th><th>Health</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<h2>Analyze your own snapshot</h2>
+<p class="meta">Paste a JSON array of subnet records (netuid, name, emissionTaoPerDay, alphaPriceTao, taoIn, miners, validators). Data stays on this machine; only the public TAO price is fetched.</p>
+<textarea id="input" placeholder='[{"netuid":1,"name":"Example","emissionTaoPerDay":100,"taoIn":20000,"miners":200,"validators":64}]'></textarea>
+<p><button id="go">Analyze</button> <span class="meta" id="err"></span></p>
+<script>
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(data) {
+  const r = data.report;
+  document.getElementById('meta').textContent =
+    `${r.subnetCount} subnets · total emission ${r.totalEmissionTaoPerDay} τ/day` +
+    (r.taoPriceUsd ? ` · TAO $${r.taoPriceUsd} (CoinGecko)` : ' · TAO price unavailable') +
+    ` · top-5 emission share ${r.concentration.top5SharePct}% · HHI ${r.concentration.hhi}` +
+    (data.note ? ` · ${data.note}` : '');
+  document.getElementById('anomalies').innerHTML = (data.anomalies || []).map(a =>
+    `<div class="anom"><strong>[${esc(a.type)}]</strong> netuid ${a.netuid} ${esc(a.name)}: ${esc(a.detail)}` +
+    (a.changePct != null ? ` (${a.changePct > 0 ? '+' : ''}${a.changePct}%)` : '') + '</div>').join('');
+  document.getElementById('rows').innerHTML = r.subnets.map(s =>
+    `<tr><td>${s.emissionRank}</td><td>${s.netuid}</td><td>${esc(s.name)}</td>` +
+    `<td>${s.emissionTaoPerDay ?? '-'}</td><td>${s.emissionSharePct ?? '-'}</td>` +
+    `<td>${s.emissionUsdPerDay ?? '-'}</td>` +
+    `<td>${s.healthScore ?? '-'} <span class="bar"><i style="width:${s.healthScore ?? 0}%"></i></span></td></tr>`).join('');
+}
+document.getElementById('live').onclick = () => {
+  document.getElementById('meta').textContent = 'Loading live data…';
+  fetch('/api/live').then(r => r.json()).then(d => { if (d.error) throw new Error(d.error); render(d); })
+    .catch(e => document.getElementById('meta').textContent = 'Live load failed: ' + e.message);
+};
+fetch('/api/sample').then(r => r.json()).then(render)
+  .catch(e => document.getElementById('meta').textContent = 'Failed to load: ' + e);
+document.getElementById('go').onclick = async () => {
+  const err = document.getElementById('err'); err.textContent = '';
+  try {
+    const snapshot = JSON.parse(document.getElementById('input').value);
+    const res = await fetch('/api/analyze', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ snapshot }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    render(data);
+  } catch (e) { err.textContent = String(e.message || e); }
+};
+</script>
+</body>
+</html>
