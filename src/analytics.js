@@ -276,6 +276,53 @@ export function trendSnapshots(snapshotList) {
   return { snapshotCount: reports.length, movers };
 }
 
+// Per-subnet drill-down across 1+ snapshots (oldest -> newest): the full
+// series for one netuid (rank, share, health, alpha price, validators,
+// pool depth) plus first->last changes and share min/max. Snapshots where
+// the subnet is absent stay as explicit null points, never interpolated,
+// so gaps in saved data are visible instead of silently smoothed over.
+export function subnetHistory(snapshotList, netuid) {
+  if (!Array.isArray(snapshotList) || !snapshotList.length) {
+    throw new Error('subnet history needs at least one snapshot');
+  }
+  const id = num(netuid);
+  if (id === null) throw new Error('netuid must be numeric');
+  const series = snapshotList.map((rows, i) => {
+    const s = analyzeSnapshot(rows).subnets.find((x) => x.netuid === id);
+    if (!s) return { index: i, present: false };
+    return {
+      index: i, present: true, name: s.name,
+      emissionRank: s.emissionRank, emissionSharePct: s.emissionSharePct,
+      emissionTaoPerDay: s.emissionTaoPerDay, healthScore: s.healthScore,
+      alphaPriceTao: s.alphaPriceTao, taoIn: s.taoIn,
+      miners: s.miners, validators: s.validators,
+    };
+  });
+  const present = series.filter((p) => p.present);
+  if (!present.length) throw new Error(`netuid ${id} not found in any snapshot`);
+  const first = present[0], last = present.at(-1);
+  const delta = (key, digits = 3) => first[key] != null && last[key] != null
+    ? +(last[key] - first[key]).toFixed(digits) : null;
+  const shares = present.map((p) => p.emissionSharePct).filter((v) => v !== null);
+  return {
+    netuid: id,
+    name: last.name,
+    snapshotCount: series.length,
+    appearances: present.length,
+    series,
+    change: {
+      sharePp: delta('emissionSharePct'),
+      rank: first.emissionRank - last.emissionRank, // positive = climbed
+      health: delta('healthScore', 0),
+      alphaPricePct: first.alphaPriceTao > 0 && last.alphaPriceTao != null
+        ? +(100 * (last.alphaPriceTao - first.alphaPriceTao) / first.alphaPriceTao).toFixed(1) : null,
+      validators: delta('validators', 0),
+    },
+    shareRangePct: shares.length
+      ? { min: Math.min(...shares), max: Math.max(...shares) } : null,
+  };
+}
+
 // Map a metagraph.sh economics payload (public, no API key:
 // GET https://api.metagraph.sh/api/v1/economics) into snapshot rows.
 // Pure function so it is unit-testable offline with a recorded shape.

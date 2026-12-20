@@ -4,11 +4,12 @@
 //   node src/cli.js live [--json|--csv] [--top N] [--save snapshot.json]
 //   node src/cli.js diff data/sample-snapshot.json data/sample-snapshot-next.json [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]
 //   node src/cli.js trend day1.json day2.json [day3.json ...] [--json] [--top N]
+//   node src/cli.js subnet <netuid> day1.json [day2.json ...] [--json]
 // diff --fail-on-anomaly exits 2 when anomalies are found, for cron/alert scripts.
 // --webhook (or env SUBNETPULSE_WEBHOOK) POSTs a Discord/Slack-style alert
 // when anomalies exist; the URL is a secret, prefer the env var.
 import { readFile, writeFile } from 'node:fs/promises';
-import { analyzeSnapshot, diffSnapshots, fromMetagraphEconomics, reportToCsv, trendSnapshots } from './analytics.js';
+import { analyzeSnapshot, diffSnapshots, fromMetagraphEconomics, reportToCsv, subnetHistory, trendSnapshots } from './analytics.js';
 import { sendWebhookAlert } from './alerts.js';
 
 async function loadJson(path) {
@@ -115,7 +116,24 @@ if (cmd === 'analyze' && files[0]) {
       console.log(`netuid ${m.netuid} ${m.name.slice(0, 24)}: ${share}${health}  [${m.direction}]`);
     }
   }
+} else if (cmd === 'subnet' && files.length >= 2) {
+  // Per-subnet drill-down: first positional is the netuid, rest are snapshots.
+  const [netuid, ...snapFiles] = files;
+  const history = subnetHistory(await Promise.all(snapFiles.map(loadJson)), Number(netuid));
+  if (flags.has('--json')) {
+    console.log(JSON.stringify(history, null, 2));
+  } else {
+    console.log(`netuid ${history.netuid} ${history.name} — ${history.appearances}/${history.snapshotCount} snapshots\n`);
+    for (const pt of history.series) {
+      console.log(pt.present
+        ? `#${pt.index + 1} rank ${pt.emissionRank}  share ${pt.emissionSharePct ?? '-'}%  health ${pt.healthScore ?? '-'}  alpha ${pt.alphaPriceTao ?? '-'} TAO  validators ${pt.validators ?? '-'}  pool ${pt.taoIn ?? '-'} TAO`
+        : `#${pt.index + 1} absent`);
+    }
+    const c = history.change;
+    console.log(`\nChange first->last: share ${c.sharePp ?? '-'}pp  rank ${c.rank >= 0 ? '+' : ''}${c.rank}  health ${c.health ?? '-'}  alpha ${c.alphaPricePct ?? '-'}%  validators ${c.validators ?? '-'}` +
+      (history.shareRangePct ? `  share range ${history.shareRangePct.min}%-${history.shareRangePct.max}%` : ''));
+  }
 } else {
-  console.log('Usage:\n  node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]\n  node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]\n  node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]\n  node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]');
+  console.log('Usage:\n  node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]\n  node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]\n  node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]\n  node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]\n  node src/cli.js subnet <netuid> <snapshot.json> [...] [--json]');
   process.exitCode = cmd ? 1 : 0;
 }
