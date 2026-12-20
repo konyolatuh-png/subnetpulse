@@ -39,6 +39,8 @@ function render(data) {
     `${r.subnetCount} subnets · total emission ${r.totalEmissionTaoPerDay} τ/day` +
     (r.taoPriceUsd ? ` · TAO $${r.taoPriceUsd} (CoinGecko)` : ' · TAO price unavailable') +
     ` · top-5 emission share ${r.concentration.top5SharePct}% · HHI ${r.concentration.hhi}` +
+    (r.concentration.effectiveSubnets != null ? ` · effective subnets ${r.concentration.effectiveSubnets}` : '') +
+    (r.concentration.nakamotoCoefficient != null ? ` · Nakamoto ${r.concentration.nakamotoCoefficient}` : '') +
     (data.note ? ` · ${data.note}` : '');
   document.getElementById('anomalies').innerHTML = (data.anomalies || []).map(a =>
     `<div class="anom"><strong>[${esc(a.type)}]</strong> netuid ${a.netuid} ${esc(a.name)}: ${esc(a.detail)}` +
