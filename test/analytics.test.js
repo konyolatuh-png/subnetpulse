@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeSnapshot, diffSnapshots, normalizeSnapshot, reportToCsv, trendSnapshots } from '../src/analytics.js';
+import { analyzeSnapshot, diffSnapshots, normalizeSnapshot, reportToCsv, subnetHistory, trendSnapshots } from '../src/analytics.js';
 import { formatAnomalyAlert, sendWebhookAlert } from '../src/alerts.js';
 
 const sample = [
@@ -48,6 +48,19 @@ test('analyze ranks by emission and computes shares', () => {
   assert.equal(trend.movers.find((m) => m.netuid === 9).direction, 'new');
   assert.equal(trend.movers.find((m) => m.netuid === 3).direction, 'gone');
   assert.throws(() => trendSnapshots([sample]), /at least two/);
+  // Per-subnet drill-down: series, changes, absent snapshots stay explicit.
+  const hist = subnetHistory([sample, later], 2);
+  assert.equal(hist.name, 'B');
+  assert.equal(hist.appearances, 2);
+  assert.equal(hist.series[0].emissionSharePct, 25);
+  assert.ok(hist.change.sharePp > 40);
+  assert.ok(hist.change.rank > 0); // climbed to rank 1
+  assert.equal(hist.shareRangePct.min, 25);
+  const gone = subnetHistory([sample, later], 3);
+  assert.equal(gone.appearances, 1);
+  assert.deepEqual(gone.series[1], { index: 1, present: false });
+  assert.throws(() => subnetHistory([sample], 99), /not found/);
+  assert.throws(() => subnetHistory([], 1), /at least one/);
 });
 
 test('health score is bounded and rewards the strongest subnet', () => {
