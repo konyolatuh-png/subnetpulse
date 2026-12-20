@@ -21,6 +21,11 @@ test('analyze ranks by emission and computes shares', () => {
   assert.equal(r.subnets[0].emissionSharePct, 50);
   assert.equal(r.subnets[0].emissionUsdPerDay, 20000);
   assert.equal(r.concentration.top5SharePct, 100);
+  assert.equal(r.concentration.top1SharePct, 50);
+  assert.equal(r.concentration.top10SharePct, 100);
+  assert.equal(r.concentration.hhi, 0.375); // .5^2+.25^2+.25^2
+  assert.equal(r.concentration.effectiveSubnets, 2.7); // 1/0.375
+  assert.equal(r.concentration.nakamotoCoefficient, 2); // 50% alone is not >50%
   // CSV export: header + one row per subnet, RFC 4180 quoting for names.
   const csv = reportToCsv(analyzeSnapshot(
     [{ netuid: 7, name: 'Comma, "Quoted"', emissionTaoPerDay: 10, validators: 3 }]));
