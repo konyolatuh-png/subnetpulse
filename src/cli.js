@@ -2,7 +2,7 @@
 // SubnetPulse CLI
 //   node src/cli.js analyze data/sample-snapshot.json [--live-price] [--json|--csv] [--top N]
 //   node src/cli.js live [--json|--csv] [--top N] [--save snapshot.json]
-//   node src/cli.js diff data/sample-snapshot.json data/sample-snapshot-next.json [--json] [--fail-on-anomaly] [--webhook URL]
+//   node src/cli.js diff data/sample-snapshot.json data/sample-snapshot-next.json [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]
 //   node src/cli.js trend day1.json day2.json [day3.json ...] [--json] [--top N]
 // diff --fail-on-anomaly exits 2 when anomalies are found, for cron/alert scripts.
 // --webhook (or env SUBNETPULSE_WEBHOOK) POSTs a Discord/Slack-style alert
@@ -50,7 +50,7 @@ const [cmd, ...args] = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const top = Number(opt('--top')) > 0 ? Number(opt('--top')) : Infinity;
-const files = args.filter((a, i) => !a.startsWith('--') && !['--top', '--save', '--webhook'].includes(args[i - 1]));
+const files = args.filter((a, i) => !a.startsWith('--') && !['--top', '--save', '--webhook', '--min-severity'].includes(args[i - 1]));
 
 if (cmd === 'analyze' && files[0]) {
   const rows = await loadJson(files[0]);
@@ -72,13 +72,15 @@ if (cmd === 'analyze' && files[0]) {
   else if (flags.has('--json')) console.log(JSON.stringify({ source: 'metagraph.sh', generatedAt, block, ...report }, null, 2));
   else { console.log(`Live Finney data via metagraph.sh · generated ${generatedAt} · block ${block}`); printTable(report, top); }
 } else if (cmd === 'diff' && files[0] && files[1]) {
-  const anomalies = diffSnapshots(await loadJson(files[0]), await loadJson(files[1]));
+  const minSeverity = Number(opt('--min-severity')) || 0;
+  const anomalies = diffSnapshots(await loadJson(files[0]), await loadJson(files[1]))
+    .filter((a) => a.severity >= minSeverity);
   if (flags.has('--json')) {
     console.log(JSON.stringify({ anomalyCount: anomalies.length, anomalies }, null, 2));
   } else {
     if (!anomalies.length) console.log('No anomalies above thresholds.');
     for (const a of anomalies) {
-      console.log(`[${a.type}] netuid ${a.netuid} ${a.name}: ${a.detail}` +
+      console.log(`[${a.level} ${a.severity}] [${a.type}] netuid ${a.netuid} ${a.name}: ${a.detail}` +
         (a.changePct !== null && a.changePct !== undefined ? ` (${a.changePct > 0 ? '+' : ''}${a.changePct}%)` : ''));
     }
   }
@@ -111,6 +113,6 @@ if (cmd === 'analyze' && files[0]) {
     }
   }
 } else {
-  console.log('Usage:\n  node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]\n  node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]\n  node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL]\n  node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]');
+  console.log('Usage:\n  node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]\n  node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]\n  node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]\n  node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]');
   process.exitCode = cmd ? 1 : 0;
 }

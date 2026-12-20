@@ -6,7 +6,7 @@
 
 export function formatAnomalyAlert(anomalies, { generatedAt = new Date().toISOString() } = {}) {
   const lines = anomalies.map((a) =>
-    `- [${a.type}] netuid ${a.netuid} ${a.name}: ${a.detail}` +
+    `- ${a.level ? `[${a.level} ${a.severity}] ` : ''}[${a.type}] netuid ${a.netuid} ${a.name}: ${a.detail}` +
     (a.changePct !== null && a.changePct !== undefined
       ? ` (${a.changePct > 0 ? '+' : ''}${a.changePct}%)` : ''));
   const text = `SubnetPulse: ${anomalies.length} subnet anomal${anomalies.length === 1 ? 'y' : 'ies'} detected (${generatedAt})\n${lines.join('\n')}`;

@@ -135,9 +135,31 @@ export function reportToCsv(report) {
   return lines.join('\n') + '\n';
 }
 
+// Transparent triage severity (0-100) per anomaly, so alert consumers see
+// the worst first instead of snapshot order. Base reflects how directly the
+// signal threatens a subnet; magnitude above the detection threshold adds
+// up to the cap. Levels: >=80 critical, >=60 high, >=40 medium, else low.
+export function anomalySeverity(a) {
+  const mag = Math.abs(a.changePct ?? 0);
+  let score;
+  switch (a.type) {
+    case 'missing-subnet': score = 80; break;
+    case 'validator-drop': score = 45 + mag / 2; break;
+    case 'emission-swing': score = 40 + mag / 2; break;
+    case 'alpha-price-swing': score = 35 + mag / 2; break;
+    case 'emission-outlier': score = 50 + Math.max(0, (a.zScore ?? 3) - 3) * 15; break;
+    case 'new-subnet': score = 30; break;
+    default: score = 40;
+  }
+  const severity = Math.min(100, Math.round(score));
+  const level = severity >= 80 ? 'critical' : severity >= 60 ? 'high'
+    : severity >= 40 ? 'medium' : 'low';
+  return { severity, level };
+}
+
 // Compare two snapshots (older -> newer) and flag consensus/economic
 // anomalies: large emission swings, alpha price crashes, validator drops,
-// and subnets that appeared or disappeared.
+// and subnets that appeared or disappeared. Returned worst-first.
 export function diffSnapshots(beforeRows, afterRows, thresholds = {}) {
   const t = { emissionSwingPct: 50, priceSwingPct: 40, validatorDropPct: 25, ...thresholds };
   const before = new Map(normalizeSnapshot(beforeRows).map((s) => [s.netuid, s]));
@@ -182,10 +204,13 @@ export function diffSnapshots(beforeRows, afterRows, thresholds = {}) {
         if (s.emissionTaoPerDay === null) continue;
         const z = (s.emissionTaoPerDay - m) / sd;
         if (z >= 3) anomalies.push({ netuid: s.netuid, name: s.name, type: 'emission-outlier',
-          changePct: null, detail: `emission z-score ${z.toFixed(2)} vs peers` });
+          changePct: null, zScore: +z.toFixed(2),
+          detail: `emission z-score ${z.toFixed(2)} vs peers` });
       }
     }
   }
+  for (const a of anomalies) Object.assign(a, anomalySeverity(a));
+  anomalies.sort((x, y) => y.severity - x.severity || x.netuid - y.netuid);
   return anomalies;
 }
 
