@@ -57,8 +57,17 @@ test('diff flags emission swing, validator drop, new and missing subnets', () =>
     { netuid: 2, name: 'B', emissionTaoPerDay: 50, alphaPriceTao: 0.02, validators: 20 },
     { netuid: 9, name: 'D', emissionTaoPerDay: 10, alphaPriceTao: 0.001, validators: 8 },
   ];
-  const types = diffSnapshots(sample, next).map((a) => a.type).sort();
-  assert.deepEqual(types, ['emission-swing', 'missing-subnet', 'new-subnet', 'validator-drop']);
+  const found = diffSnapshots(sample, next);
+  assert.deepEqual(found.map((a) => a.type).sort(),
+    ['emission-swing', 'missing-subnet', 'new-subnet', 'validator-drop']);
+  // Severity triage: worst first, bounded 0-100, level matches score.
+  for (let i = 1; i < found.length; i++) assert.ok(found[i - 1].severity >= found[i].severity);
+  assert.equal(found[0].type, 'missing-subnet');
+  assert.equal(found[0].severity, 80);
+  assert.equal(found[0].level, 'critical');
+  assert.equal(found.at(-1).type, 'new-subnet');
+  assert.equal(found.at(-1).level, 'low');
+  for (const a of found) assert.ok(a.severity >= 0 && a.severity <= 100);
 });
 
 test('diff is quiet when nothing moves beyond thresholds', async () => {
