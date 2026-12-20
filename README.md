@@ -31,7 +31,7 @@ npm start           # dashboard at http://localhost:8787
 ```bash
 node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]
 node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]
-node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL]
+node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]
 node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]
 ```
 
@@ -85,6 +85,10 @@ explorer/indexer (metagraph.sh field names are accepted as aliases).
 - **Anomaly detection** between two snapshots (thresholds configurable):
   emission swings >= 50%, alpha-price swings >= 40%, validator drops >= 25%,
   new/missing subnets, and cross-sectional emission outliers (z >= 3).
+  Every anomaly carries a transparent **severity score (0-100) and level**
+  (critical/high/medium/low) and results come back worst-first, so cron and
+  webhook alerts triage themselves; `diff --min-severity N` filters output,
+  webhook and the `--fail-on-anomaly` exit code to what actually matters.
 
 ## Dashboard
 

@@ -26,7 +26,8 @@ a single snapshot:
   participation 20%, validator decentralisation 15% — weights documented).
 - Snapshot diffing that flags consensus/economic anomalies: emission swings,
   alpha-price crashes, validator drops, new/missing subnets, and statistical
-  emission outliers — plus a `trend` command ranking emission-share movers
+  emission outliers, each scored with a transparent severity (0-100, worst-first;
+  `diff --min-severity N` filters alerts) — plus a `trend` command ranking emission-share movers
   (percentage points + health change, rising/falling/new/gone) across two or
   more saved snapshots, so slow drift shows before it becomes an anomaly.
 - Both a CLI (table, JSON and CSV output; `diff --fail-on-anomaly` exits 2
