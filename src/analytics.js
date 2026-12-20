@@ -94,16 +94,31 @@ export function analyzeSnapshot(rows, { taoPriceUsd = null } = {}) {
   const ranked = [...enriched].sort((a, b) =>
     (b.emissionSharePct ?? -1) - (a.emissionSharePct ?? -1));
   ranked.forEach((s, i) => { s.emissionRank = i + 1; });
-  // Concentration: share of the top 5 subnets + Herfindahl index of emission.
+  // Concentration: top-N emission share, Herfindahl index, the effective
+  // number of subnets (1/HHI: how many equal-sized subnets this distribution
+  // behaves like) and the Nakamoto coefficient (fewest top subnets whose
+  // combined emission share exceeds 50%). Null when no share data exists.
   const shares = enriched.map((s) => (s.emissionSharePct ?? 0) / 100);
   const hhi = shares.reduce((a, x) => a + x * x, 0);
-  const top5SharePct = +ranked.slice(0, 5)
+  const topSharePct = (n) => +ranked.slice(0, n)
     .reduce((a, s) => a + (s.emissionSharePct ?? 0), 0).toFixed(2);
+  let cumulative = 0, nakamotoCoefficient = null;
+  for (let i = 0; i < ranked.length; i++) {
+    cumulative += ranked[i].emissionSharePct ?? 0;
+    if (cumulative > 50) { nakamotoCoefficient = i + 1; break; }
+  }
   return {
     subnetCount: enriched.length,
     totalEmissionTaoPerDay: +totalEmission.toFixed(4),
     taoPriceUsd,
-    concentration: { top5SharePct, hhi: +hhi.toFixed(4) },
+    concentration: {
+      top1SharePct: topSharePct(1),
+      top5SharePct: topSharePct(5),
+      top10SharePct: topSharePct(10),
+      hhi: +hhi.toFixed(4),
+      effectiveSubnets: hhi > 0 ? +(1 / hhi).toFixed(1) : null,
+      nakamotoCoefficient,
+    },
     subnets: ranked,
   };
 }

@@ -32,7 +32,10 @@ function printTable(report, top = Infinity) {
   console.log(`Subnets: ${report.subnetCount}` +
     (report.totalEmissionTaoPerDay ? `  Total emission: ${report.totalEmissionTaoPerDay} TAO/day` : '') +
     (report.taoPriceUsd ? `  TAO: $${report.taoPriceUsd}` : '  (TAO price unavailable)'));
-  console.log(`Concentration: top-5 share ${report.concentration.top5SharePct}%  HHI ${report.concentration.hhi}\n`);
+  const c = report.concentration;
+  console.log(`Concentration: top-1 ${c.top1SharePct}%  top-5 ${c.top5SharePct}%  top-10 ${c.top10SharePct}%  HHI ${c.hhi}` +
+    (c.effectiveSubnets !== null ? `  effective subnets ${c.effectiveSubnets}` : '') +
+    (c.nakamotoCoefficient !== null ? `  Nakamoto ${c.nakamotoCoefficient}` : '') + '\n');
   const head = ['#', 'NetUID', 'Name', 'Emission τ/d', 'Share %', 'USD/day', 'Health'];
   const rows = report.subnets.slice(0, top).map((s) => [
     s.emissionRank, s.netuid, s.name.slice(0, 24),
