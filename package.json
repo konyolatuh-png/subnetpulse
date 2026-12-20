@@ -14,5 +14,5 @@
     "demo:trend": "node src/cli.js trend data/sample-snapshot.json data/sample-snapshot-next.json"
   },
   "type": "module",
-  "version": "0.6.0"
+  "version": "0.7.0"
 }

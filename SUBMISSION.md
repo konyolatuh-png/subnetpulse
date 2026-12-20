@@ -21,7 +21,9 @@ a single snapshot:
   `--save` snapshots live data so tomorrow's run can be diffed for anomalies.
 - Emission ranking and share per subnet, in TAO/day and USD/day (live public
   TAO price, graceful offline fallback).
-- Emission concentration: top-5 share + Herfindahl index.
+- Emission concentration: top-1/5/10 share, Herfindahl index, effective
+  subnet count (1/HHI), and Nakamoto coefficient (fewest top subnets
+  holding >50% of emission).
 - A transparent 0-100 health score (emission 35%, pool liquidity 30%,
   participation 20%, validator decentralisation 15% — weights documented).
 - Snapshot diffing that flags consensus/economic anomalies: emission swings,

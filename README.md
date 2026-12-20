@@ -77,7 +77,10 @@ explorer/indexer (metagraph.sh field names are accepted as aliases).
 ## What it computes
 
 - **Emission ranking & share** per subnet, in TAO/day and USD/day.
-- **Concentration**: top-5 emission share and Herfindahl index (HHI).
+- **Concentration**: top-1/5/10 emission share, Herfindahl index (HHI),
+  effective subnet count (1/HHI — how many equal-sized subnets the
+  distribution behaves like), and the Nakamoto coefficient (fewest top
+  subnets holding >50% of emission).
 - **Health score (0-100)** — transparent, documented weights:
   emission 35% (log-scaled), pool liquidity `taoIn` 30% (log-scaled),
   participation (miners+validators) 20%, validator count 15% (capped at 64).
