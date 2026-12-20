@@ -31,7 +31,9 @@ a single snapshot:
   emission outliers, each scored with a transparent severity (0-100, worst-first;
   `diff --min-severity N` filters alerts) — plus a `trend` command ranking emission-share movers
   (percentage points + health change, rising/falling/new/gone) across two or
-  more saved snapshots, so slow drift shows before it becomes an anomaly.
+  more saved snapshots, so slow drift shows before it becomes an anomaly,
+  and a `subnet <netuid>` drill-down (rank/share/health/alpha/validators/pool
+  series with explicit absent points, first->last changes, share range).
 - Both a CLI (table, JSON and CSV output; `diff --fail-on-anomaly` exits 2
   for cron/alert scripts, and `--webhook`/`SUBNETPULSE_WEBHOOK` POSTs a
   Discord/Slack-style alert only when anomalies exist) and a local web

@@ -33,12 +33,17 @@ node src/cli.js live [--top N] [--json|--csv] [--save snapshot.json]
 node src/cli.js analyze <snapshot.json> [--live-price] [--json|--csv] [--top N]
 node src/cli.js diff <before.json> <after.json> [--json] [--fail-on-anomaly] [--webhook URL] [--min-severity N]
 node src/cli.js trend <oldest.json> <newer.json> [...] [--json] [--top N]
+node src/cli.js subnet <netuid> <snapshot.json> [...] [--json]
 ```
 
 `trend` compares two or more snapshots (oldest first — e.g. daily
 `live --save` files) and ranks subnets by emission-share movement in
 percentage points, with health-score change and rising/falling/new/gone
 labels, so slow drift is visible before it becomes a `diff` anomaly.
+`subnet <netuid>` is the per-subnet drill-down over the same saved
+snapshots: rank/share/health/alpha/validators/pool per snapshot, explicit
+`absent` points where the subnet is missing (never interpolated),
+first->last changes, and the share range.
 
 `--csv` exports the ranked report for spreadsheets/pipelines.
 `diff --json` emits machine-readable anomalies, and
@@ -104,7 +109,7 @@ outbound call is the public price lookup.
 
 - Direct chain reads via the public Finney RPC (live mode already covers this via metagraph.sh).
 - Scheduled snapshots + per-subnet alert subscriptions (generic Discord/Slack webhook alerts already ship in the CLI).
-- Historical trend charts and per-subnet drill-down (CLI `trend` across saved snapshots already ships).
+- Historical trend charts (CLI `trend` + per-subnet `subnet` drill-down across saved snapshots already ship).
 - Hosted version with per-subnet alert subscriptions (monetization).
 
 ## Disclosure
